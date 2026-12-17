@@ -51,18 +51,18 @@ Of interest, this endpoint occurred in 4 out of 35 participants within the conse
 
 ### Results
 
-As seen within the manuscript case study, seven estimation methods were fit on the ACT data alongside an exact (quadrature) method as a reference. The model fit results on the ACT data in `sts-vb.R` are given as follows. For the treatment effect $\beta_{1}$ (Table 1), the tail is the mass below the exact posterior's 2.5th percentile of -6.289, and the seconds are medians, cumulative for the variational rows (each includes the fits it starts from),
+As seen within the manuscript case study, seven estimation methods were fit on the ACT data alongside an exact (quadrature) method as a reference. The model fit results on the ACT data in `sts-vb.R` are given as follows. For the treatment effect $\beta_{1}$ (Table 1), the tail is the mass below the exact posterior's 2.5th percentile of -6.289, and the times are median milliseconds on an idle machine, cumulative for the variational rows (each includes the fits it starts from),
 
-| Method | Mean | SD | Skewness | 2.5th pct. | Tail | Secs |
+| Method | Mean | SD | Skewness | 2.5th pct. | Tail | ms |
 |---|---|---|---|---|---|---|
 | Exact (quadrature) | -2.917 | 1.517 | -0.558 | -6.289 | 0.025 | — |
-| HMC (NUTS) | -2.898 | 1.511 | -0.542 | -6.247 | 0.024 | 0.16 |
-| VB (reverse KL) | -2.913 | 1.346 | 0.000 | -5.551 | 0.006 | 0.03 |
-| VB + skew | -2.850 | 1.345 | -0.354 | -5.762 | 0.010 | 0.03 |
-| STS-VB (α = 1) | -2.919 | 1.491 | -0.425 | -6.187 | 0.021 | 0.06 |
-| STS-VB (α = 0.5) | -2.928 | 1.502 | -0.437 | -6.237 | 0.023 | 0.09 |
-| ADVI (full-rank) | -2.922 | 1.350 | 0.000 | -5.567 | 0.006 | 0.85 |
-| ADVI (mean-field) | -2.988 | 1.274 | 0.000 | -5.484 | 0.005 | 0.99 |
+| HMC (NUTS) | -2.898 | 1.511 | -0.542 | -6.247 | 0.024 | 150 |
+| VB (reverse KL) | -2.913 | 1.346 | 0.000 | -5.551 | 0.006 | 9.1 |
+| VB + skew | -2.850 | 1.345 | -0.354 | -5.762 | 0.010 | 9.1 |
+| STS-VB (α = 1) | -2.919 | 1.491 | -0.425 | -6.187 | 0.021 | 22 |
+| STS-VB (α = 0.5) | -2.928 | 1.502 | -0.437 | -6.237 | 0.023 | 45 |
+| ADVI (full-rank) | -2.922 | 1.350 | 0.000 | -5.567 | 0.006 | 1200 |
+| ADVI (mean-field) | -2.988 | 1.274 | 0.000 | -5.484 | 0.005 | 510 |
 
 For the control log odds $\beta_{0}$ (Supporting Information), the tail is the mass below the exact posterior's 2.5th percentile of -3.354,
 
@@ -82,7 +82,7 @@ Figure 2 may also be constructed from the file,
 ![Figure 2: marginal posteriors of the treatment log odds ratio and the control log odds on the ACT data, for each method](act-marginal.png)
 
 Machine specification: Dell Latitude 5440, Intel Core i5-1345U (10 cores), 16 GB RAM, Windows 11, R 4.5.0, rstan 2.32.7. 
-Total execution time: 79–90 seconds (whole script, including compiling the Stan model; two runs).
+Total execution time: 77–90 seconds (whole script, including compiling the Stan model; three runs).
 
 MCMC sampling and ADVI have slight machine-dependent variability, so there may be minor variability in results. Runtime is also contingent on the machine running it, and thus subject to variability.
 
