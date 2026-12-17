@@ -183,7 +183,7 @@ gh_nodes <- function(k) {
 gh40 <- gh_nodes(40) # In our case, using a 40x40 grid of Gauss-Hermite nodes
 
 
-# Gaussian VB using both Gauss-Hermite nodes for draws, and with a natural parameterisation as the key contrasts to the manuscript's Algorithm 1 (for STS-VB). The stochastic counterpart following is given within the 'stochastic.R' accompanying R file, which shows that both Gauss-Hermite and stochastic draws reach the same optimum for full-rank Gaussian VB and STS-VB (alpha=1 and alpha=0.5). 
+# Gaussian VB using both Gauss-Hermite nodes for draws, and with a natural parameterisation as the key contrasts to the manuscript's Algorithm 1 (for STS-VB).
 
 # This algorithm uses the inputs of events and number of participants in each arm, as well as the number of nodes within the Gauss-Hermite quadrature, step size, tolerance and number of iterations. Runs for a maximum of T iterations with a damped step size such that if the difference between the current and previous iteration is less than the tolerance, the algorithm will stop.
 gauss_vb <- function(y0, n0, y1, n1, mu, L, nodes = gh40, iters = 200, tol = 1e-6, rho = 0.5) {
@@ -290,7 +290,7 @@ log_skew_grid <- function(y0, n0, y1, n1, b0, b1, mu, Sigma) {
 # Symmetrised target skew variational Bayes (STS-VB) built on the ACT model. This is a general version of the algorithm taking any Renyi order in (0,1] and using Gauss-Hermite nodes for construction of the score and gradients upon using the natural gradient for descent. 
 
 # Through this approach, this algorithm inputs the data from the model, alongside the optimal parameters from base VB models (if alpha=1, takes mu and Sigma from standard full-rank Gaussian VB, if alpha<1, takes mu and Sigma from alpha=1 STS-VB). Allows input of max iterations and tolerance for tuning of variational parameter, alongside curvature parameter. Outputs the optimal symmetric full-rank distribution against the symmetrised posterior alongside skewing factor.
-# From the initial values from base VB algorithms, the log generative function and score are constructed, with the parameters beta_0 and beta_1 constructed from the node reparameterisation decomposition. These are used to create the weighted score (for alpha<1) at each node and it's reflection alongside the skewing factor and log ratio of symmetrised target and Gaussian base. The target values for the precision are then constructed, being using for the expected Hessian which is then key for the Newton update steps for both mu and the precision P.
+# From the initial values from base VB algorithms, the log generative function and score are constructed, with the parameters beta_0 and beta_1 constructed from the node reparameterisation decomposition. These are used to create the weighted score (for alpha<1) at each node and its reflection alongside the skewing factor and log ratio of symmetrised target and Gaussian base. The target values for the precision are then constructed, being used for the expected Hessian which is then key for the Newton update steps for both mu and the precision P.
 sts_vb <- function(y0, n0, y1, n1, mu, Sigma, alpha = 1, nodes = gh40, iters = 200, tol = 1e-6, c_min = 0.01) {
   # Gauss-Hermite node locations and their corresponding weights (as calculated in gh_nodes through gh40)
   z <- nodes$z
@@ -351,11 +351,8 @@ sts_vb <- function(y0, n0, y1, n1, mu, Sigma, alpha = 1, nodes = gh40, iters = 2
     # Precision target
     E_zs <- t(z) %*% (v*(s_node - s_refl))
 
-    # Z_hat, weighted z product
-    Z_hat <- t(z) %*% (v*z)
-
     # Expected Hessian calculation constructed from scores, with symmetrised Hessian built from this 
-    E_H <- solve(t(L), E_zs + (Z_hat - diag(2)) %*% t(L) %*% P)
+    E_H <- solve(t(L), E_zs)
     H_P <- -(E_H + t(E_H))/2
 
     # Gradient for mu, sum of weighted scores and reflected scores
@@ -404,7 +401,7 @@ sts_vb <- function(y0, n0, y1, n1, mu, Sigma, alpha = 1, nodes = gh40, iters = 2
 stan_mod <- stan_model(here("logistic.stan"))
 
 # Data in the form of logistic.stan's data block
-stan_data <- function(y0, n0, y1, n1) list(n0 = n0, n1 = n1, y0 = y0, y1 = y1, trt = c(rep(0, n0), rep(1, n1)))
+stan_data <- function(y0, n0, y1, n1) list(n0 = n0, n1 = n1, y0 = y0, y1 = y1)
 
 ##########
 
@@ -424,10 +421,7 @@ lap_fit <- laplace_fit(y0, n0, y1, n1)
 # Gaussian VB fit using Gauss-Hermite nodes, beginning from a Laplace fit as initialisation
 vb_fit <- gauss_vb(y0, n0, y1, n1, lap_fit$mode, t(chol(lap_fit$cov)))
 
-# Gaussian VB + skew. Addition of skewing factor to vb_fit
-skew_grid <- expand.grid(beta_0 = seq(-7, 2, length.out = 301), beta_1 = seq(-16, 6, length.out = 601)) # Construct grid for approximate density
-skew_grid$q <- exp(apply(skew_grid, 1, function(theta) log_skew(y0, n0, y1, n1, theta, vb_fit$mu, vb_fit$L))); skew_grid$q <- skew_grid$q/sum(skew_grid$q)
-skew_fit <- skew_grid %>% summarise(mean = sum(beta_1*q), sd = sqrt(sum((beta_1 - mean)^2*q)), p_eff = sum(q[beta_1 < 0])); skew_fit
+# Gaussian VB + skew needs no fit of its own: its density 2 qbar w, on vb_fit, is read on the exact posterior's grid in the Results table section
 
 
 # STS-VB (alpha=1) fit with Gaussian VB initialisation on Gauss-Hermite nodes
@@ -440,8 +434,8 @@ renyi_fit <- sts_vb(y0, n0, y1, n1, sts_vb_fit$mu, sts_vb_fit$Sigma, alpha = 0.5
 # Stan (NUTS) fit: four chains of 1000 warm-up iterations then 3000 draws
 fit_nuts <- sampling(stan_mod, data = stan_data(y0, n0, y1, n1), chains = 4, iter = 4000, warmup = 1000, seed = global_seed)
 
-# ADVI with the settings of the manuscript's runs (as advi_b1 in fit-dataset.R), since under vb()'s defaults it stops early on ACT (Pareto k above 1)
-advi_fit <- function(alg, ...) vb(stan_mod, data = stan_data(y0, n0, y1, n1), algorithm = alg, output_samples = 10000, eta = 0.1, adapt_engaged = TRUE,
+# ADVI with the settings of the manuscript's simulation study, since under vb()'s defaults it stops early on ACT (Pareto k above 1)
+advi_fit <- function(alg, ...) vb(stan_mod, data = stan_data(y0, n0, y1, n1), algorithm = alg, output_samples = 20000, eta = 0.1, adapt_engaged = TRUE,
                                   iter = 1e5, grad_samples = 100, elbo_samples = 1e4, eval_elbo = 1000, tol_rel_obj = 0.005, ...)
 
 # Stan (ADVI, full-rank) fit
@@ -484,7 +478,8 @@ b0_mean <- rstan::extract(fit_advi_mean, "beta_0")[[1]]
 
 
 # Median second time per fit over multiple fits of each method (20 repeats for approximate methods aside from Stan, 5 fits for Stan methods)
-med_secs <- function(f, reps) median(replicate(reps, system.time(f())[["elapsed"]]))
+# Timed with Sys.time, since system.time's clock on Windows ticks every 10-20 ms, longer than a VB fit
+med_secs <- function(f, reps) median(replicate(reps, { t0 <- Sys.time(); f(); as.numeric(difftime(Sys.time(), t0, units = "secs")) }))
 secs_lap <- med_secs(function() laplace_fit(y0, n0, y1, n1), 20)
 secs_vb <- med_secs(function() gauss_vb(y0, n0, y1, n1, lap_fit$mode, t(chol(lap_fit$cov))), 20)
 secs_sts <- med_secs(function() sts_vb(y0, n0, y1, n1, vb_fit$mu, vb_fit$Sigma), 20)
@@ -506,6 +501,27 @@ tab1 <- bind_rows("Exact (quadrature)" = summ_grid(exact_fit, q_ref),
   mutate(secs = c(NA, secs_nuts, secs_lap + secs_vb, secs_lap + secs_vb, secs_lap + secs_vb + secs_sts, secs_lap + secs_vb + secs_sts + secs_renyi, secs_full, secs_mean))
 tab1 %>% mutate(across(where(is.double), ~ round(.x, 3))) %>% as.data.frame() # as a data frame, since a tibble prints only 3 significant figures
 
+
+# Supporting Information table: the same summaries for the control log odds beta_0, with the tail below the exact posterior's 2.5th percentile of beta_0
+# Summaries of beta_0 from a grid_post fit, its CDF by the cumulative trapezoid rule as for beta_1 in grid_post
+summ_grid0 <- function(fit, q) {
+  m <- fit$marginal0; w <- trap(m$beta_0); F0 <- c(0, cumsum((m$f[-1] + m$f[-nrow(m)])/2*diff(m$beta_0)))
+  mean0 <- sum(w*m$beta_0*m$f); sd0 <- sqrt(sum(w*(m$beta_0 - mean0)^2*m$f))
+  tibble(mean = mean0, sd = sd0, skew = sum(w*((m$beta_0 - mean0)/sd0)^3*m$f), q025 = approx(F0, m$beta_0, 0.025, ties = "ordered")$y,
+         tail = approx(m$beta_0, F0, q)$y)
+}
+q_ref0 <- summ_grid0(exact_fit, NA)$q025; q_ref0
+
+tab_si <- bind_rows("Exact (quadrature)" = summ_grid0(exact_fit, q_ref0),
+                    "HMC (NUTS)" = summ_draws(b0_nuts, q_ref0),
+                    "VB (reverse KL)" = summ_gauss(vb_fit$mu[1], sqrt(vb_fit$Sigma[1, 1]), q_ref0),
+                    "VB + skew" = summ_grid0(vb_skew_post, q_ref0),
+                    "STS-VB (a = 1)" = summ_grid0(sts_post, q_ref0),
+                    "STS-VB (a = 0.5)" = summ_grid0(renyi_post, q_ref0),
+                    "ADVI (full-rank)" = summ_gauss(mean(b0_full), sd(b0_full), q_ref0),
+                    "ADVI (mean-field)" = summ_gauss(mean(b0_mean), sd(b0_mean), q_ref0), .id = "method")
+tab_si %>% mutate(across(where(is.double), ~ round(.x, 3))) %>% as.data.frame()
+
 ##########
 
 
@@ -516,7 +532,7 @@ tab1 %>% mutate(across(where(is.double), ~ round(.x, 3))) %>% as.data.frame() # 
 # Figure 2 of the manuscript
 # Marginal densities of beta_0 and beta_1 from multiple estimation methods
 
-# Kernel density estimate of posteiror draws function
+# Kernel density estimate of posterior draws function
 kde <- function(d, x) { k <- density(d, n = 1024); approx(k$x, k$y, x, rule = 2)$y }
 
 # Each method's density of beta_1 on b1_grid and of beta_0 on b0_grid. Exact grid are the grid_post marginals, Gaussian fits drawn within closed form, HMC method uses kernel density estimates from HMC draws to give a smooth plot, ADVI methods draw a Gaussian based on the estimated mean and standard deviation around the mean, STS-VB produces marginals within the function
