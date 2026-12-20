@@ -6,7 +6,7 @@
 # Load relevant libraries
 library(tidyverse) # for data manipulation and visualization
 library(rstan) # for Bayesian modeling
-library(here) # for file path management
+library(this.path) # here() gives paths relative to this script's folder, wherever the repository is unzipped
 
 # Set seed for reproducibility
 global_seed <- 214214; set.seed(global_seed)

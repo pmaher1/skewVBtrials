@@ -22,11 +22,11 @@ This code uses the following packages
 
 - `tidyverse`: data manipulation and figures
 - `rstan`: HMC (NUTS) and ADVI fits of `logistic.stan`
-- `here`: file paths
+- `this.path`: file paths relative to `sts-vb.R`, so the script runs from wherever the repository is unzipped
 
 These may be installed through
 ```r
-install.packages(c("tidyverse", "rstan", "here"))
+install.packages(c("tidyverse", "rstan", "this.path"))
 ```
 
 ---
